@@ -211,6 +211,11 @@
     }
     .control-row button.primary { background: var(--green); color: var(--white); }
     .control-row button[aria-pressed="true"] { background: var(--tint); }
+    .control-row button.danger {
+      border-color: #c47a6e;
+      color: #8a3a30;
+      background: var(--white);
+    }
     .key-hint, .status-line { margin: 0; color: var(--muted); font-size: 0.95rem; }
     .status-line[data-state="ok"] { color: var(--green); font-weight: 700; }
     .status-line[data-state="warn"] { color: var(--muted); font-weight: 700; }
@@ -426,6 +431,9 @@
         <button id="btn-reset" type="button">표 지우기</button>
         <button id="btn-demo" type="button" aria-pressed="false">데모 데이터</button>
       </div>
+      <div class="control-row">
+        <button id="btn-full-reset" class="danger" type="button">전체 초기화</button>
+      </div>
       <p class="key-hint">키보드: ← 이전 · → 마감 또는 다음 · D 데모 데이터</p>
       <p id="status-line" class="status-line" role="status"></p>
     </div>
@@ -493,7 +501,15 @@
       //   databaseURL: "https://프로젝트이름-default-rtdb.asia-southeast1.firebasedatabase.app",
       //   projectId: "프로젝트이름"
       // },
-      firebase: null,
+      firebase: {
+        apiKey: "AIzaSyCk9wWoO2IuhzrRNnKXMnHCgpFOELUdn8M",
+        authDomain: "vibecoding-intro.firebaseapp.com",
+        databaseURL: "https://vibecoding-intro-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "vibecoding-intro",
+        storageBucket: "vibecoding-intro.firebasestorage.app",
+        messagingSenderId: "60283461925",
+        appId: "1:60283461925:web:f7e7bd00ef768b95c37acc"
+      },
 
       // 진행자 화면 비밀번호. 수업 전에 다른 값으로 바꾸세요.
       presenterPin: "4821",
@@ -540,6 +556,7 @@
       const STORAGE_KEY = "class-poll-v2";
       const DEVICE_KEY = "poll-device-id";
       const NICK_KEY = "poll-nickname";
+      const SESSION_KEY = "poll-session";
       const NICK_MAX = 12;
       const STALE_MS = 15000;
       const BAR_COLORS = ["#036B3F", "#1C7A52", "#0E8F5B", "#145C40", "#3E9A6E"];
@@ -617,7 +634,7 @@
       }
 
       function emptyState() {
-        return { questionIndex: -1, accepting: false, done: false, updatedAt: 0 };
+        return { questionIndex: -1, accepting: false, done: false, updatedAt: 0, session: 0 };
       }
 
       function emptyData() {
@@ -626,11 +643,13 @@
 
       function normalizeState(incoming) {
         const source = incoming || {};
+        const session = Number(source.session) || 0;
         return {
           questionIndex: Number.isInteger(source.questionIndex) ? source.questionIndex : -1,
           accepting: source.accepting === true,
           done: source.done === true,
-          updatedAt: source.updatedAt || 0
+          updatedAt: source.updatedAt || 0,
+          session
         };
       }
 
@@ -649,6 +668,8 @@
       let presenceStarted = false;
       let presenceHooked = false;
       let gaveUp = false;
+      let mySession = 0;
+      try { mySession = Number(localStorage.getItem(SESSION_KEY)) || 0; } catch (err) { mySession = 0; }
       const selected = new Set();
       const optimistic = {};
       const net = { firebaseOnline: false, firebaseError: "" };
@@ -730,6 +751,13 @@
 
       function applyMessage(msg) {
         if (!msg || typeof msg !== "object") return;
+        if (msg.type === "reset") {
+          runtime.votes = {};
+          runtime.clears = {};
+          runtime.presence = {};
+          if (msg.state) runtime.state = normalizeState(msg.state);
+          return;
+        }
         if (msg.type === "state" && msg.state) {
           if ((msg.state.updatedAt || 0) >= (runtime.state.updatedAt || 0)) runtime.state = normalizeState(msg.state);
           return;
@@ -771,6 +799,15 @@
 
       function mergeFrom(incoming) {
         if (!incoming || typeof incoming !== "object") return;
+        const incomingSession = Number(incoming.state && incoming.state.session) || 0;
+        const live = Number(runtime.state && runtime.state.session) || 0;
+        if (incomingSession && incomingSession !== live) {
+          runtime.state = normalizeState(incoming.state);
+          runtime.votes = incoming.votes && typeof incoming.votes === "object" ? incoming.votes : {};
+          runtime.clears = incoming.clears && typeof incoming.clears === "object" ? incoming.clears : {};
+          runtime.presence = incoming.presence && typeof incoming.presence === "object" ? incoming.presence : {};
+          return;
+        }
         if (incoming.state) applyMessage({ type: "state", state: incoming.state });
         Object.entries(incoming.clears || {}).forEach(([qid, at]) => {
           applyMessage({ type: "clear", qid, at: Number(at) || 0 });
@@ -919,7 +956,7 @@
       function startPresence() {
         if (mode !== "participant" || !joined) return;
         const beat = () => {
-          if (!nickname) return;
+          if (!joined || !nickname) return;
           const at = Date.now();
           if (usingFirebase && db) {
             const ref = db.ref("poll/presence/" + deviceId);
@@ -1089,6 +1126,77 @@
           writeState({ questionIndex: -1, accepting: false, done: false });
         }
         if (!usingFirebase) render();
+      }
+
+      function currentSession() {
+        return Number(runtime.state && runtime.state.session) || 0;
+      }
+
+      function rememberSession() {
+        const live = currentSession();
+        if (!live) return;
+        mySession = live;
+        try { localStorage.setItem(SESSION_KEY, String(live)); } catch (err) { /* ignore */ }
+      }
+
+      function forgetLocalJoin() {
+        nickname = "";
+        joined = false;
+        selected.clear();
+        Object.keys(optimistic).forEach((key) => { delete optimistic[key]; });
+        changing = false;
+        shownQ = null;
+        inflight = false;
+        try {
+          localStorage.removeItem(NICK_KEY);
+        } catch (err) { /* ignore */ }
+        const input = document.getElementById("nick-input");
+        if (input) input.value = "";
+        const errEl = document.getElementById("nick-error");
+        if (errEl) errEl.textContent = "";
+      }
+
+      function enforceSession() {
+        const live = currentSession();
+        if (mode !== "participant") {
+          if (live) mySession = live;
+          return false;
+        }
+        if (!live) return false;
+        if (mySession === live) return false;
+        const hadJoin = joined || Boolean(nickname);
+        let savedNick = "";
+        try { savedNick = cleanNick(localStorage.getItem(NICK_KEY) || ""); } catch (err) { savedNick = ""; }
+        mySession = live;
+        try { localStorage.setItem(SESSION_KEY, String(live)); } catch (err) { /* ignore */ }
+        if (!hadJoin && !savedNick) return false;
+        forgetLocalJoin();
+        showShell();
+        return true;
+      }
+
+      function fullReset() {
+        if (mode !== "host") return;
+        if (!window.confirm("모든 표와 입장한 학생을 지우고 처음부터 시작할까요? 학생 화면은 닉네임 입력으로 돌아갑니다.")) return;
+        const session = Date.now();
+        const state = { questionIndex: -1, accepting: false, done: false, updatedAt: session, session };
+        demoOn = false;
+        try { sessionStorage.setItem("poll-demo", "0"); } catch (err) { /* ignore */ }
+        const bars = document.getElementById("bars");
+        if (bars) delete bars.dataset.sig;
+        const cloud = document.getElementById("nick-cloud");
+        if (cloud) delete cloud.dataset.sig;
+        if (usingFirebase && db) {
+          db.ref("poll").update({
+            state,
+            votes: null,
+            clears: null,
+            presence: null
+          });
+          return;
+        }
+        publish({ type: "reset", state });
+        render();
       }
 
       function castVote(q, indexes) {
@@ -1361,6 +1469,7 @@
       }
 
       function render() {
+        if (enforceSession()) return;
         renderHost();
         renderParticipant();
       }
@@ -1418,6 +1527,7 @@
         shownQ = null;
         showShell();
         await connect();
+        rememberSession();
         startPresence();
         render();
       }
@@ -1459,6 +1569,7 @@
       document.getElementById("btn-main").addEventListener("click", primaryAction);
       document.getElementById("btn-prev").addEventListener("click", goPrev);
       document.getElementById("btn-reset").addEventListener("click", clearVotes);
+      document.getElementById("btn-full-reset").addEventListener("click", fullReset);
       document.getElementById("btn-demo").addEventListener("click", toggleDemo);
 
       document.getElementById("p-options").addEventListener("click", (event) => {
