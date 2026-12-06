@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>실시간 투표</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect fill='%23FFFFFF' width='64' height='64'/%3E%3Crect x='8' y='8' width='48' height='48' rx='8' fill='%23036B3F'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='28' fill='%23FFFFFF' font-family='sans-serif'%3E표%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --white: #ffffff;
+      --green: #036b3f;
+      --green-2: #1c7a52;
+      --tint: #e6f2eb;
+      --tint-2: #eef6ec;
+      --line: #b5d6c3;
+      --text: #1e2722;
+      --muted: #525d57;
+      --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html, body { margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: var(--white);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 18px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input { font: inherit; color: inherit; }
+    button {
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    button:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 3px solid var(--green);
+      outline-offset: 3px;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .host {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 32px 14px;
+      gap: 8px;
+      background: var(--white);
+      border-top: 8px solid var(--green);
+    }
+    .top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .top-copy { flex: 1; min-width: 0; }
+    .eyebrow {
+      margin: 0 0 6px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--green);
+      letter-spacing: 0.02em;
+    }
+    .join-url {
+      display: inline-block;
+      max-width: 100%;
+      margin: 0;
+      background: var(--green);
+      color: var(--white);
+      font-family: var(--mono);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.045em;
+      padding: 0.12em 0.28em 0.16em;
+      border-radius: 0.14em;
+      overflow-wrap: anywhere;
+    }
+    .join-empty {
+      margin: 0;
+      font-size: clamp(1.6rem, 3vw, 2.4rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.25;
+      color: var(--green);
+    }
+    .join-hint { margin: 8px 0 0; color: var(--muted); font-size: 1rem; }
+
+    .people {
+      border: 2px solid var(--line);
+      background: var(--tint-2);
+      border-radius: 18px;
+      min-width: 148px;
+      padding: 8px 16px 10px;
+      text-align: right;
+      color: var(--green);
+    }
+    .people b {
+      display: block;
+      font-size: 3.1rem;
+      line-height: 0.9;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.04em;
+    }
+    .people span { font-weight: 700; color: var(--text); }
+
+    #q-text {
+      margin: 0;
+      font-size: clamp(1.7rem, 3.3vw, 2.7rem);
+      line-height: 1.25;
+      letter-spacing: -0.035em;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .lobby-note, .closed-note { margin: 8px 0 0; font-size: 1.15rem; color: var(--text); }
+    .closed-note {
+      display: inline-block;
+      margin: 0;
+      padding: 6px 12px;
+      background: var(--tint);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    .nick-block { margin: 0; }
+    .nick-label { margin: 0 0 8px; font-weight: 700; color: var(--text); }
+    .nick-cloud { display: flex; flex-wrap: wrap; gap: 8px; max-height: 168px; overflow: auto; }
+    .nick-chip {
+      background: var(--tint);
+      border: 1px solid var(--line);
+      color: var(--green);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .nick-empty { margin: 0; color: var(--muted); }
+
+    .demo-banner {
+      margin: 0;
+      padding: 10px 14px;
+      background: var(--tint);
+      border: 2px solid var(--green);
+      border-radius: 12px;
+      color: var(--green);
+      font-weight: 700;
+    }
+    .config-error {
+      margin: 0;
+      padding: 10px 14px;
+      background: #fdecea;
+      color: #6d2018;
+      border-radius: 12px;
+      font-weight: 600;
+    }
+
+    .bars { margin-top: 4px; }
+    .bar-row {
+      display: grid;
+      grid-template-columns: minmax(140px, 300px) 1fr auto;
+      gap: 8px 16px;
+      align-items: center;
+      margin: 6px 0;
+    }
+    .bar-label { font-weight: 700; line-height: 1.3; font-size: 1.15rem; color: var(--text); }
+    .bar-track {
+      height: 22px;
+      background: var(--tint);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0;
+      border-radius: inherit;
+      transition: width 0.45s ease;
+    }
+    .bar-stat {
+      min-width: 8.2rem;
+      text-align: right;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+    .chart-foot { margin: 6px 0 0; color: var(--muted); }
+
+    .host-controls { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+    .control-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .control-row button {
+      min-height: 52px;
+      padding: 0 16px;
+      border-radius: 14px;
+      border: 2px solid var(--green);
+      background: var(--white);
+      color: var(--green);
+      font-weight: 700;
+    }
+    .control-row button.primary { background: var(--green); color: var(--white); }
+    .control-row button[aria-pressed="true"] { background: var(--tint); }
+    .key-hint, .status-line { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    .status-line[data-state="ok"] { color: var(--green); font-weight: 700; }
+    .status-line[data-state="warn"] { color: var(--muted); font-weight: 700; }
+    .status-line[data-state="bad"] { color: #6d2018; font-weight: 700; }
+
+    .phone {
+      max-width: 520px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding: 22px 18px calc(28px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      background: var(--white);
+    }
+    .p-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .mark {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #E6F2EB;
+      border: 1px solid #B5D6C3;
+      font-size: 24px;
+      color: var(--white);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      flex: 0 0 auto;
+    }
+    .p-head .eyebrow { margin: 0; }
+    .p-sub { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    .nick-change {
+      border: 0;
+      background: transparent;
+      color: var(--green-2);
+      font-weight: 700;
+      font-size: 0.95rem;
+      padding: 8px;
+    }
+
+    .panel { display: flex; flex-direction: column; gap: 12px; padding: 18px 0 8px; }
+    .panel.center { flex: 1; justify-content: center; }
+    .panel h1 {
+      margin: 0;
+      font-size: clamp(1.55rem, 6.4vw, 2rem);
+      line-height: 1.3;
+      letter-spacing: -0.03em;
+      color: var(--text);
+    }
+    .p-kicker { margin: 0; color: var(--green); font-weight: 700; }
+    .hint { margin: 0; color: var(--muted); }
+
+    .options { display: flex; flex-direction: column; gap: 10px; }
+    .option {
+      width: 100%;
+      text-align: left;
+      padding: 16px;
+      min-height: 64px;
+      border-radius: 16px;
+      border: 2px solid var(--line);
+      background: var(--white);
+      font-weight: 600;
+      font-size: 1.08rem;
+      line-height: 1.35;
+      color: var(--text);
+    }
+    .option[aria-pressed="true"] {
+      background: var(--green);
+      border-color: var(--green);
+      color: var(--white);
+    }
+    .submit {
+      width: 100%;
+      min-height: 58px;
+      border-radius: 16px;
+      border: 2px solid var(--green);
+      background: var(--green);
+      color: var(--white);
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+    .ghost {
+      width: 100%;
+      min-height: 48px;
+      border-radius: 14px;
+      border: 2px solid var(--line);
+      background: var(--white);
+      color: var(--green);
+      font-weight: 700;
+    }
+    .form-error { min-height: 1.4em; margin: 0; color: #6d2018; font-weight: 700; }
+    .mine { margin: 0; font-weight: 700; color: var(--green-2); }
+    .bars-phone .bar-row { grid-template-columns: 1fr auto; gap: 4px 10px; }
+    .bars-phone .bar-label { grid-column: 1 / -1; }
+    .bars-phone .bar-track { height: 16px; }
+    .bars-phone .bar-stat { min-width: 0; font-size: 0.95rem; }
+    .fine { margin: 12px 0 0; color: var(--muted); font-size: 0.92rem; text-align: center; }
+    .host-link { align-self: center; color: var(--muted); font-size: 0.8rem; text-decoration: none; margin-top: 8px; }
+    .host-link:hover { text-decoration: underline; }
+
+    .gate {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+      background: var(--white);
+    }
+    .card {
+      width: min(440px, 100%);
+      background: var(--white);
+      border: 2px solid var(--line);
+      border-radius: 24px;
+      padding: 28px 22px 22px;
+    }
+    .card h1 { margin: 12px 0 8px; font-size: 1.7rem; letter-spacing: -0.03em; }
+    .card p { margin: 0 0 14px; color: var(--muted); }
+    .card label { display: block; margin-bottom: 8px; }
+    .card input {
+      width: 100%;
+      min-height: 60px;
+      border-radius: 14px;
+      border: 2px solid var(--line);
+      padding: 0 14px;
+      font-size: 1.2rem;
+      background: var(--white);
+      color: var(--text);
+    }
+    .card input:focus { border-color: var(--green); }
+    .card .submit { margin-top: 8px; }
+    .back-link { display: inline-block; margin-top: 16px; color: var(--green-2); }
+
+    @media (max-width: 800px) {
+      .host { padding: 16px 14px 18px; }
+      .top { flex-direction: column; align-items: stretch; }
+      .people { text-align: left; }
+      .bar-row { grid-template-columns: 1fr; gap: 4px; }
+      .bar-stat { text-align: left; min-width: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .bar-fill { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <noscript>이 투표는 자바스크립트가 켜져 있어야 합니다. 브라우저 설정에서 자바스크립트를 허용해 주세요.</noscript>
+
+  <section id="screen-pin" class="gate" hidden>
+    <div class="card">
+      <div class="mark" aria-hidden="true"></div>
+      <h1>진행자 화면</h1>
+      <p>학생에게 알려 주지 않은 비밀번호를 입력하세요.</p>
+      <label for="pin-input" class="eyebrow">진행자 비밀번호</label>
+      <input id="pin-input" type="password" autocomplete="new-password" name="poll-pin" enterkeyhint="go">
+      <p id="pin-error" class="form-error" role="alert"></p>
+      <button id="pin-submit" class="submit" type="button">입장</button>
+      <a class="back-link" href="./">참가자 화면으로</a>
+    </div>
+  </section>
+
+  <section id="screen-nick" class="gate" hidden>
+    <div class="card">
+      <div class="mark" aria-hidden="true"></div>
+      <h1>닉네임으로 입장</h1>
+      <p>실명이 아니어도 됩니다. 수업 화면에 이 별명이 보입니다. 12자 이내로 적어 주세요.</p>
+      <label for="nick-input" class="eyebrow">닉네임</label>
+      <input id="nick-input" type="text" maxlength="12" autocomplete="nickname" enterkeyhint="go" placeholder="예: 민트초코">
+      <p id="nick-error" class="form-error" role="alert"></p>
+      <button id="nick-submit" class="submit" type="button">입장</button>
+    </div>
+  </section>
+
+  <section id="screen-host" class="host" hidden>
+    <p id="config-error" class="config-error" hidden></p>
+    <header class="top">
+      <div class="top-copy">
+        <p class="eyebrow">브라우저 주소창에 입력</p>
+        <p id="join-url" class="join-url" hidden></p>
+        <p id="join-empty" class="join-empty" hidden>배포하면 이 자리에 학생들이 칠 주소가 크게 나옵니다</p>
+        <p id="join-hint" class="join-hint"></p>
+      </div>
+      <div class="people" aria-live="polite">
+        <b id="people-count">0</b>
+        <span>명 접속</span>
+      </div>
+    </header>
+
+    <div id="nick-block" class="nick-block">
+      <p class="nick-label">입장한 학생</p>
+      <div id="nick-cloud" class="nick-cloud"></div>
+      <p id="nick-empty" class="nick-empty">아직 입장한 학생이 없습니다.</p>
+      <p class="chart-foot">이름은 입장 확인용입니다. 누가 어떤 보기를 골랐는지는 나오지 않습니다.</p>
+    </div>
+
+    <div id="question-block">
+      <p id="q-kicker" class="eyebrow"></p>
+      <h1 id="q-text"></h1>
+      <p id="lobby-note" class="lobby-note" hidden></p>
+    </div>
+
+    <p id="demo-banner" class="demo-banner" hidden>데모 데이터입니다. 실제 투표가 아닙니다.</p>
+    <p id="closed-note" class="closed-note" hidden>마감되었습니다</p>
+
+    <div id="chart">
+      <div id="bars" class="bars"></div>
+      <p id="vote-count" class="chart-foot" hidden></p>
+      <p id="multi-note" class="chart-foot" hidden>여러 개 선택이라 막대 합이 100%를 넘을 수 있습니다.</p>
+      <p id="empty-note" class="chart-foot" hidden>아직 응답이 없습니다.</p>
+    </div>
+
+    <div class="host-controls">
+      <div class="control-row">
+        <button id="btn-prev" type="button">이전</button>
+        <button id="btn-main" class="primary" type="button">첫 질문 시작</button>
+        <button id="btn-reset" type="button">표 지우기</button>
+        <button id="btn-demo" type="button" aria-pressed="false">데모 데이터</button>
+      </div>
+      <p class="key-hint">키보드: ← 이전 · → 마감 또는 다음 · D 데모 데이터</p>
+      <p id="status-line" class="status-line" role="status"></p>
+    </div>
+  </section>
+
+  <section id="screen-join" class="phone" hidden>
+    <header class="p-head">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div class="mark" aria-hidden="true"></div>
+        <div>
+          <p id="p-title" class="eyebrow"></p>
+          <p id="p-nick" class="p-sub"></p>
+        </div>
+      </div>
+      <button id="p-nick-edit" class="nick-change" type="button">별명 변경</button>
+    </header>
+
+    <div id="p-lobby" class="panel center">
+      <h1>곧 시작합니다</h1>
+      <p class="hint">선생님이 질문을 열면 이 화면에 바로 나타납니다.</p>
+    </div>
+
+    <div id="p-vote" class="panel" hidden>
+      <p id="p-kicker" class="p-kicker"></p>
+      <h1 id="p-text"></h1>
+      <p id="p-hint" class="hint"></p>
+      <div id="p-options" class="options"></div>
+      <p id="p-error" class="form-error" role="alert"></p>
+      <button id="p-submit" class="submit" type="button" hidden>이대로 제출하기</button>
+    </div>
+
+    <div id="p-results" class="panel" hidden>
+      <p id="p-closed" class="closed-note" hidden>마감되었습니다</p>
+      <p id="p-result-kicker" class="p-kicker"></p>
+      <h1 id="p-result-text"></h1>
+      <p id="p-mine" class="mine"></p>
+      <div id="p-bars" class="bars bars-phone" aria-live="polite"></div>
+      <p id="p-vote-count" class="chart-foot"></p>
+      <button id="p-change" class="ghost" type="button">선택 바꾸기</button>
+    </div>
+
+    <div id="p-end" class="panel center" hidden>
+      <h1>오늘 투표가 끝났습니다</h1>
+      <p class="hint">참여해 주셔서 감사합니다.</p>
+    </div>
+
+    <p class="fine">누가 어떤 보기를 골랐는지는 표시되지 않습니다.</p>
+    <a class="host-link" href="?host=1">진행자 화면</a>
+  </section>
+
+  <script>
+    /* ============================================================
+       설정 — 질문, 진행자 비밀번호, Firebase 키는 여기만 고치세요.
+       고친 뒤 저장하고 브라우저를 새로고침하면 반영됩니다.
+       항목 사이에는 쉼표가 필요합니다. 따옴표는 지우지 마세요.
+       ============================================================ */
+    window.POLL_CONFIG = {
+      // 학생 폰과 실시간으로 맞출 때만 채웁니다.
+      // 비워 두면(null) 데모 데이터와, 이 컴퓨터 안에서의 연습 연결만 동작합니다.
+      // 채우는 법은 README.md 를 보세요.
+      //
+      // firebase: {
+      //   apiKey: "여기에_apiKey",
+      //   authDomain: "프로젝트이름.firebaseapp.com",
+      //   databaseURL: "https://프로젝트이름-default-rtdb.asia-southeast1.firebasedatabase.app",
+      //   projectId: "프로젝트이름"
+      // },
+      firebase: null,
+
+      // 진행자 화면 비밀번호. 수업 전에 다른 값으로 바꾸세요.
+      presenterPin: "4821",
+
+      // 화면에 보여줄 접속 주소. 비워 두면 지금 사이트 주소를 자동으로 씁니다.
+      // 예: "kclass.netlify.app"
+      joinUrl: "",
+
+      // 수업 이름. 참가자 화면 맨 위에 작게 나옵니다.
+      title: "바이브 코딩 미니 수업",
+
+      // 질문. 블록을 복사하면 질문을 더할 수 있습니다.
+      // multiple: true 는 여러 개 선택, false 는 하나만 선택.
+      // id 는 영문과 숫자만, 질문마다 다르게 (q1, q2, q3 ...).
+      questions: [
+        {
+          id: "q1",
+          text: "AI 도구, 어디까지 사용해 봤나요?",
+          multiple: true,
+          options: [
+            "검색",
+            "요약/정리",
+            "이미지/동영상 생성",
+            "웹앱 만들기",
+            "업무 자동화"
+          ]
+        },
+        {
+          id: "q2",
+          text: "'바이브 코딩'이라는 용어, 알고 있나요?",
+          multiple: false,
+          options: [
+            "처음 들어봤다",
+            "들어봤지만 뭔지는 잘 모른다",
+            "정의를 알고 있고 실제로도 사용해 봤다"
+          ]
+        }
+      ]
+    };
+  </script>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "class-poll-v2";
+      const DEVICE_KEY = "poll-device-id";
+      const NICK_KEY = "poll-nickname";
+      const NICK_MAX = 12;
+      const STALE_MS = 15000;
+      const BAR_COLORS = ["#036B3F", "#1C7A52", "#0E8F5B", "#145C40", "#3E9A6E"];
+      const DEMO_PEOPLE = 32;
+      const DEMO_NICKS = ["민트초코", "초록사과", "밤하늘", "콩나물", "하양", "젤리", "바람", "모카"];
+      const DEMO_COUNTS = { q1: [26, 19, 14, 5, 8], q2: [18, 11, 3] };
+
+      const FALLBACK = {
+        firebase: null,
+        presenterPin: "4821",
+        joinUrl: "",
+        title: "바이브 코딩 미니 수업",
+        questions: [
+          {
+            id: "q1",
+            text: "AI 도구, 어디까지 사용해 봤나요?",
+            multiple: true,
+            options: ["검색", "요약/정리", "이미지/동영상 생성", "웹앱 만들기", "업무 자동화"]
+          },
+          {
+            id: "q2",
+            text: "'바이브 코딩'이라는 용어, 알고 있나요?",
+            multiple: false,
+            options: ["처음 들어봤다", "들어봤지만 뭔지는 잘 모른다", "정의를 알고 있고 실제로도 사용해 봤다"]
+          }
+        ]
+      };
+
+      function normalizeQuestions(list) {
+        if (!Array.isArray(list)) return [];
+        const used = new Set();
+        const out = [];
+        list.forEach((raw, index) => {
+          if (!raw || typeof raw !== "object") return;
+          const text = String(raw.text || "").trim();
+          const options = Array.isArray(raw.options)
+            ? raw.options.map((item) => String(item).trim()).filter(Boolean)
+            : [];
+          if (!text || options.length < 2) return;
+          let id = String(raw.id || "q" + (index + 1)).replace(/[.#$/\[\]]/g, "");
+          if (!id) id = "q" + (index + 1);
+          while (used.has(id)) id += "x";
+          used.add(id);
+          out.push({ id, text, multiple: Boolean(raw.multiple), options });
+        });
+        return out;
+      }
+
+      let configError = "";
+      let CONFIG;
+      if (!window.POLL_CONFIG || typeof window.POLL_CONFIG !== "object") {
+        CONFIG = FALLBACK;
+        configError = "맨 위 설정을 읽지 못했습니다. 따옴표나 쉼표를 확인하세요. 기본 질문으로 실행 중입니다.";
+      } else {
+        const questionsNormalized = normalizeQuestions(window.POLL_CONFIG.questions);
+        if (!questionsNormalized.length) {
+          CONFIG = FALLBACK;
+          configError = "질문이 비어 있거나 선택지가 부족합니다. 기본 질문으로 실행 중입니다.";
+        } else {
+          CONFIG = {
+            firebase: window.POLL_CONFIG.firebase || null,
+            presenterPin: String(window.POLL_CONFIG.presenterPin ?? FALLBACK.presenterPin),
+            joinUrl: String(window.POLL_CONFIG.joinUrl ?? "").trim(),
+            title: String(window.POLL_CONFIG.title || FALLBACK.title).trim() || FALLBACK.title,
+            questions: questionsNormalized
+          };
+        }
+      }
+
+      const questions = CONFIG.questions;
+      const PIN = CONFIG.presenterPin;
+
+      function cleanNick(raw) {
+        return String(raw || "").replace(/[\u0000-\u001F]/g, "").replace(/\s+/g, " ").trim().slice(0, NICK_MAX);
+      }
+
+      function emptyState() {
+        return { questionIndex: -1, accepting: false, done: false, updatedAt: 0 };
+      }
+
+      function emptyData() {
+        return { state: emptyState(), votes: {}, clears: {}, presence: {} };
+      }
+
+      function normalizeState(incoming) {
+        const source = incoming || {};
+        return {
+          questionIndex: Number.isInteger(source.questionIndex) ? source.questionIndex : -1,
+          accepting: source.accepting === true,
+          done: source.done === true,
+          updatedAt: source.updatedAt || 0
+        };
+      }
+
+      let runtime = emptyData();
+      let mode = "participant";
+      let joined = false;
+      let nickname = "";
+      let usingFirebase = false;
+      let db = null;
+      let demoOn = false;
+      let inflight = false;
+      let changing = false;
+      let shownQ = null;
+      let connected = false;
+      let localBound = false;
+      let presenceStarted = false;
+      let presenceHooked = false;
+      let gaveUp = false;
+      const selected = new Set();
+      const optimistic = {};
+      const net = { firebaseOnline: false, firebaseError: "" };
+      let channel = null;
+      let sendPresence = function () {};
+
+      const deviceId = (() => {
+        try {
+          const existing = localStorage.getItem(DEVICE_KEY);
+          if (existing && /^[a-z0-9]+$/i.test(existing)) return existing;
+          let id = "";
+          if (window.crypto && crypto.getRandomValues) {
+            const bytes = new Uint8Array(12);
+            crypto.getRandomValues(bytes);
+            id = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+          } else {
+            id = Math.random().toString(16).slice(2) + Date.now().toString(16);
+          }
+          localStorage.setItem(DEVICE_KEY, id);
+          return id;
+        } catch (err) {
+          return "mem" + Math.random().toString(16).slice(2);
+        }
+      })();
+
+      try { nickname = cleanNick(localStorage.getItem(NICK_KEY) || ""); } catch (err) { nickname = ""; }
+      joined = Boolean(nickname);
+
+      function isLocalOrigin() {
+        return location.protocol === "file:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+      }
+
+      function shouldUseFirebase(fb) {
+        if (!fb || typeof fb !== "object") return false;
+        const key = String(fb.apiKey || "").trim();
+        const url = String(fb.databaseURL || "").trim();
+        const projectId = String(fb.projectId || "").trim();
+        if (!key || !url || !projectId) return false;
+        if (/여기|YOUR_|AIza\.\.\.|붙여/.test(key)) return false;
+        return /^https:\/\/.+\.(firebaseio\.com|firebasedatabase\.app)\/?$/i.test(url);
+      }
+
+      function loadStore() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return emptyData();
+          const data = JSON.parse(raw);
+          const base = emptyData();
+          base.state = normalizeState(data.state);
+          base.votes = data.votes || {};
+          base.clears = data.clears || {};
+          base.presence = data.presence || {};
+          return base;
+        } catch (err) {
+          return emptyData();
+        }
+      }
+
+      function saveStore() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(runtime)); } catch (err) { /* private mode */ }
+      }
+
+      function safeIndex() {
+        const n = runtime.state && runtime.state.questionIndex;
+        if (!Number.isInteger(n) || n < 0) return -1;
+        if (n >= questions.length) return questions.length - 1;
+        return n;
+      }
+
+      function currentQuestion() {
+        if (runtime.state.done) return null;
+        const index = safeIndex();
+        return index < 0 ? null : questions[index];
+      }
+
+      function isAccepting() {
+        return runtime.state.accepting === true && runtime.state.done !== true && safeIndex() >= 0;
+      }
+
+      function applyMessage(msg) {
+        if (!msg || typeof msg !== "object") return;
+        if (msg.type === "state" && msg.state) {
+          if ((msg.state.updatedAt || 0) >= (runtime.state.updatedAt || 0)) runtime.state = normalizeState(msg.state);
+          return;
+        }
+        if (msg.type === "vote") {
+          const cleared = Number(runtime.clears[msg.qid] || 0);
+          const at = Number(msg.at) || 0;
+          if (!msg.qid || !msg.deviceId || at < cleared) return;
+          const bucket = runtime.votes[msg.qid] || (runtime.votes[msg.qid] = {});
+          const prev = bucket[msg.deviceId];
+          if (!prev || prev.at <= at) bucket[msg.deviceId] = { options: String(msg.options ?? ""), at };
+          return;
+        }
+        if (msg.type === "clear") {
+          const at = Number(msg.at) || 0;
+          if (!msg.qid || at < (runtime.clears[msg.qid] || 0)) return;
+          runtime.clears[msg.qid] = at;
+          const bucket = runtime.votes[msg.qid] || {};
+          Object.keys(bucket).forEach((id) => {
+            if ((bucket[id].at || 0) < at) delete bucket[id];
+          });
+          return;
+        }
+        if (msg.type === "presence") {
+          if (!msg.deviceId) return;
+          const at = Number(msg.at) || 0;
+          if (!at) {
+            delete runtime.presence[msg.deviceId];
+            return;
+          }
+          const prev = runtime.presence[msg.deviceId];
+          const prevAt = typeof prev === "number" ? prev : Number(prev && prev.at) || 0;
+          if (prevAt <= at) {
+            const nick = cleanNick(msg.nick || (prev && prev.nick) || "");
+            runtime.presence[msg.deviceId] = { nick, at };
+          }
+        }
+      }
+
+      function mergeFrom(incoming) {
+        if (!incoming || typeof incoming !== "object") return;
+        if (incoming.state) applyMessage({ type: "state", state: incoming.state });
+        Object.entries(incoming.clears || {}).forEach(([qid, at]) => {
+          applyMessage({ type: "clear", qid, at: Number(at) || 0 });
+        });
+        Object.entries(incoming.votes || {}).forEach(([qid, devices]) => {
+          if (!devices || typeof devices !== "object") return;
+          Object.entries(devices).forEach(([id, vote]) => {
+            if (!vote) return;
+            applyMessage({ type: "vote", qid, deviceId: id, options: vote.options, at: vote.at });
+          });
+        });
+        Object.entries(incoming.presence || {}).forEach(([id, value]) => {
+          if (typeof value === "number") applyMessage({ type: "presence", deviceId: id, at: value, nick: "" });
+          else if (value && typeof value === "object") applyMessage({ type: "presence", deviceId: id, at: value.at, nick: value.nick });
+        });
+      }
+
+      function publish(msg) {
+        applyMessage(msg);
+        saveStore();
+        if (channel) {
+          try { channel.postMessage(msg); } catch (err) { /* ignore */ }
+        }
+      }
+
+      function bindLocal() {
+        if (localBound) return;
+        localBound = true;
+        try {
+          channel = new BroadcastChannel("class-poll-v2");
+          channel.onmessage = (event) => {
+            const before = JSON.stringify(runtime);
+            applyMessage(event.data);
+            if (JSON.stringify(runtime) !== before) {
+              saveStore();
+              render();
+            }
+          };
+        } catch (err) {
+          channel = null;
+        }
+        window.addEventListener("storage", (event) => {
+          if (event.key !== STORAGE_KEY || !event.newValue || usingFirebase) return;
+          let incoming;
+          try { incoming = JSON.parse(event.newValue); } catch (err) { return; }
+          const before = JSON.stringify(runtime);
+          mergeFrom(incoming);
+          if (JSON.stringify(runtime) !== before) saveStore();
+          render();
+        });
+      }
+
+      function applyServerVotes(val) {
+        runtime.votes = val && typeof val === "object" ? val : {};
+        Object.keys(optimistic).forEach((qid) => {
+          const pending = optimistic[qid];
+          const cleared = Number((runtime.clears && runtime.clears[qid]) || 0);
+          const bucket = runtime.votes[qid] || (runtime.votes[qid] = {});
+          const mine = bucket[deviceId];
+          if (pending.at < cleared || (mine && Number(mine.at || 0) >= pending.at)) delete optimistic[qid];
+          else bucket[deviceId] = pending;
+        });
+      }
+
+      function bindFirebase() {
+        db.ref("poll/state").on("value", (snap) => {
+          const value = snap.val();
+          if (value) runtime.state = normalizeState(value);
+          render();
+        }, onFirebaseError);
+        db.ref("poll/votes").on("value", (snap) => {
+          applyServerVotes(snap.val());
+          render();
+        }, onFirebaseError);
+        db.ref("poll/clears").on("value", (snap) => {
+          runtime.clears = snap.val() || {};
+          render();
+        }, onFirebaseError);
+        db.ref("poll/presence").on("value", (snap) => {
+          runtime.presence = snap.val() || {};
+          render();
+        }, onFirebaseError);
+        db.ref(".info/connected").on("value", (snap) => {
+          net.firebaseOnline = snap.val() === true;
+          renderStatus();
+        });
+      }
+
+      function onFirebaseError() {
+        if (gaveUp) return;
+        gaveUp = true;
+        net.firebaseError = "데이터베이스 규칙을 확인해 주세요";
+        usingFirebase = false;
+        try { db.ref("poll").off(); } catch (err) { /* ignore */ }
+        runtime = loadStore();
+        bindLocal();
+        if (mode === "participant" && joined) startPresence();
+        render();
+      }
+
+      function loadScript(src) {
+        return new Promise((resolve, reject) => {
+          const el = document.createElement("script");
+          el.src = src;
+          el.onload = () => resolve();
+          el.onerror = () => reject(new Error("script"));
+          document.head.appendChild(el);
+        });
+      }
+
+      async function initFirebase() {
+        const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 10000));
+        await Promise.race([
+          (async () => {
+            await loadScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
+            await loadScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js");
+          })(),
+          timeout
+        ]);
+        if (!window.firebase) throw new Error("missing");
+        firebase.initializeApp(CONFIG.firebase);
+        db = firebase.database();
+        runtime = emptyData();
+        bindFirebase();
+        return true;
+      }
+
+      async function connect() {
+        if (connected) return;
+        connected = true;
+        if (shouldUseFirebase(CONFIG.firebase)) {
+          try {
+            usingFirebase = await initFirebase();
+          } catch (err) {
+            usingFirebase = false;
+            net.firebaseError = "연결 스크립트를 불러오지 못했습니다";
+          }
+        }
+        if (!usingFirebase) {
+          runtime = loadStore();
+          bindLocal();
+        }
+        setInterval(() => { if (mode === "host") renderPeople(); }, 3000);
+      }
+
+      function startPresence() {
+        if (mode !== "participant" || !joined) return;
+        const beat = () => {
+          if (!nickname) return;
+          const at = Date.now();
+          if (usingFirebase && db) {
+            const ref = db.ref("poll/presence/" + deviceId);
+            if (!presenceHooked) {
+              ref.onDisconnect().remove();
+              presenceHooked = true;
+            }
+            ref.set({ nick: nickname, at });
+            return;
+          }
+          publish({ type: "presence", deviceId, nick: nickname, at });
+        };
+        sendPresence = beat;
+        if (presenceStarted) {
+          beat();
+          return;
+        }
+        presenceStarted = true;
+        beat();
+        setInterval(beat, 4000);
+      }
+
+      function peopleList() {
+        const now = Date.now();
+        const list = [];
+        Object.values(runtime.presence || {}).forEach((value) => {
+          const at = typeof value === "number" ? value : Number(value && value.at);
+          const nick = typeof value === "object" && value ? cleanNick(value.nick || "") : "";
+          if (at && now - at < STALE_MS && nick) list.push({ nick, at });
+        });
+        list.sort((a, b) => a.at - b.at || a.nick.localeCompare(b.nick, "ko"));
+        return list;
+      }
+
+      function voteRecord(q) {
+        if (!q) return null;
+        const vote = (runtime.votes[q.id] || {})[deviceId];
+        if (!vote) return null;
+        if ((Number(vote.at) || 0) < Number(runtime.clears[q.id] || 0)) return null;
+        return vote;
+      }
+
+      function hasVoted(q) {
+        return Boolean(voteRecord(q));
+      }
+
+      function tally(q) {
+        const counts = Array(q.options.length).fill(0);
+        const bucket = runtime.votes[q.id] || {};
+        const cleared = Number(runtime.clears[q.id] || 0);
+        let voters = 0;
+        Object.values(bucket).forEach((vote) => {
+          if (!vote || typeof vote !== "object") return;
+          if ((Number(vote.at) || 0) < cleared) return;
+          voters += 1;
+          const seen = new Set();
+          String(vote.options ?? "").split(",").forEach((piece) => {
+            const n = Number(piece);
+            if (Number.isInteger(n) && n >= 0 && n < q.options.length) seen.add(n);
+          });
+          seen.forEach((n) => { counts[n] += 1; });
+        });
+        return { counts, voters };
+      }
+
+      function demoCounts(q) {
+        const preset = DEMO_COUNTS[q.id];
+        if (preset && preset.length === q.options.length) return preset.slice();
+        return q.options.map((_, index) => Math.max(1, 18 - index * 3));
+      }
+
+      function countsFor(q) {
+        if (demoOn && mode === "host") return { counts: demoCounts(q), voters: DEMO_PEOPLE };
+        return tally(q);
+      }
+
+      function joinText() {
+        if (CONFIG.joinUrl) return CONFIG.joinUrl.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+        if (location.protocol === "file:") return "";
+        let path = location.pathname.replace(/index\.html$/i, "");
+        if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
+        return location.host + (path && path !== "/" ? path : "");
+      }
+
+      function myLabels(q) {
+        const vote = voteRecord(q);
+        if (!vote) return "";
+        return String(vote.options).split(",").map((piece) => q.options[Number(piece)]).filter(Boolean).join(", ");
+      }
+
+      function writeState(partial) {
+        if (mode !== "host") return;
+        const state = normalizeState({ ...runtime.state, ...partial, updatedAt: Date.now() });
+        if (usingFirebase && db) {
+          db.ref("poll/state").set(state);
+          return;
+        }
+        publish({ type: "state", state });
+        render();
+      }
+
+      function primaryAction() {
+        if (mode !== "host" || runtime.state.done) return;
+        const index = safeIndex();
+        if (index < 0) {
+          writeState({ questionIndex: 0, accepting: true, done: false });
+          return;
+        }
+        if (runtime.state.accepting) {
+          writeState({ questionIndex: index, accepting: false, done: false });
+          return;
+        }
+        if (index >= questions.length - 1) {
+          writeState({ questionIndex: index, accepting: false, done: true });
+          return;
+        }
+        writeState({ questionIndex: index + 1, accepting: true, done: false });
+      }
+
+      function goPrev() {
+        if (mode !== "host") return;
+        if (runtime.state.done) {
+          writeState({ done: false, accepting: false });
+          return;
+        }
+        const index = safeIndex();
+        if (index <= 0) {
+          writeState({ questionIndex: -1, accepting: false, done: false });
+          return;
+        }
+        writeState({ questionIndex: index - 1, accepting: false, done: false });
+      }
+
+      function toggleDemo() {
+        if (mode !== "host") return;
+        demoOn = !demoOn;
+        try { sessionStorage.setItem("poll-demo", demoOn ? "1" : "0"); } catch (err) { /* ignore */ }
+        const bars = document.getElementById("bars");
+        if (bars) delete bars.dataset.sig;
+        render();
+      }
+
+      function emitClear(qid, at) {
+        if (usingFirebase && db) {
+          const packet = {};
+          packet["clears/" + qid] = at;
+          packet["votes/" + qid] = null;
+          db.ref("poll").update(packet);
+          return;
+        }
+        publish({ type: "clear", qid, at });
+      }
+
+      function clearVotes() {
+        if (mode !== "host") return;
+        const onQuestion = !runtime.state.done && safeIndex() >= 0;
+        const message = onQuestion
+          ? "이 질문의 표를 지우고 다시 받을까요?"
+          : "저장된 표를 모두 지우고 대기 화면으로 돌아갈까요?";
+        if (!window.confirm(message)) return;
+        const at = Date.now();
+        if (onQuestion) {
+          emitClear(currentQuestion().id, at);
+          writeState({ accepting: true, done: false });
+        } else {
+          questions.forEach((item) => emitClear(item.id, at));
+          writeState({ questionIndex: -1, accepting: false, done: false });
+        }
+        if (!usingFirebase) render();
+      }
+
+      function castVote(q, indexes) {
+        if (mode !== "participant" || !joined || !q || inflight || !isAccepting()) return;
+        if (hasVoted(q) && !changing) return;
+        const unique = [...new Set(indexes.filter((n) => Number.isInteger(n) && n >= 0 && n < q.options.length))];
+        if (!unique.length) return;
+        inflight = true;
+        changing = false;
+        const payload = { options: unique.join(","), at: Date.now() };
+        optimistic[q.id] = payload;
+        if (usingFirebase && db) {
+          const bucket = runtime.votes[q.id] || (runtime.votes[q.id] = {});
+          bucket[deviceId] = payload;
+          render();
+          db.ref("poll/votes/" + q.id + "/" + deviceId).set(payload).then(() => {
+            inflight = false;
+          }).catch(() => {
+            inflight = false;
+            delete optimistic[q.id];
+            if (runtime.votes[q.id]) delete runtime.votes[q.id][deviceId];
+            document.getElementById("p-error").textContent = "표를 보내지 못했습니다. 인터넷 연결을 확인해 주세요.";
+            render();
+          });
+          return;
+        }
+        publish({ type: "vote", qid: q.id, deviceId, options: payload.options, at: payload.at });
+        inflight = false;
+        render();
+      }
+
+      function buildOptions(q) {
+        const root = document.getElementById("p-options");
+        root.replaceChildren();
+        selected.clear();
+        const existing = changing ? String((voteRecord(q) || {}).options || "").split(",").map(Number) : [];
+        q.options.forEach((label, index) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "option";
+          button.dataset.index = String(index);
+          button.textContent = label;
+          const on = existing.includes(index);
+          if (on) selected.add(index);
+          if (q.multiple) button.setAttribute("aria-pressed", on ? "true" : "false");
+          root.appendChild(button);
+        });
+      }
+
+      function paintSelection() {
+        document.querySelectorAll("#p-options .option").forEach((button) => {
+          const on = selected.has(Number(button.dataset.index));
+          button.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+      }
+
+      function paintBars(root, q, counts, voters) {
+        const sig = [q.id, demoOn && mode === "host" ? "demo" : "live", counts.join(","), voters].join("|");
+        if (root.dataset.sig === sig) return;
+        root.dataset.sig = sig;
+        root.replaceChildren();
+        q.options.forEach((label, optionIndex) => {
+          const count = counts[optionIndex] || 0;
+          const pct = voters ? Math.round((count / voters) * 100) : 0;
+          const width = count > 0 ? Math.max(pct, 2) : 0;
+          const row = document.createElement("div");
+          row.className = "bar-row";
+          row.dataset.index = String(optionIndex);
+          row.dataset.count = String(count);
+          row.dataset.pct = String(pct);
+          const name = document.createElement("div");
+          name.className = "bar-label";
+          name.textContent = label;
+          const track = document.createElement("div");
+          track.className = "bar-track";
+          const fill = document.createElement("div");
+          fill.className = "bar-fill";
+          fill.style.background = BAR_COLORS[optionIndex % BAR_COLORS.length];
+          track.appendChild(fill);
+          const stat = document.createElement("div");
+          stat.className = "bar-stat";
+          stat.textContent = count + "명 · " + pct + "%";
+          row.append(name, track, stat);
+          root.appendChild(row);
+          requestAnimationFrame(() => { fill.style.width = width + "%"; });
+        });
+      }
+
+      function renderPeople() {
+        const el = document.getElementById("people-count");
+        if (!el || mode !== "host") return;
+        el.textContent = String(demoOn ? DEMO_PEOPLE : peopleList().length);
+      }
+
+      function renderNickCloud() {
+        const cloud = document.getElementById("nick-cloud");
+        const empty = document.getElementById("nick-empty");
+        const names = demoOn ? DEMO_NICKS.map((nick) => ({ nick })) : peopleList();
+        const sig = names.map((item) => item.nick).join("|");
+        if (cloud.dataset.sig !== sig) {
+          cloud.dataset.sig = sig;
+          cloud.replaceChildren();
+          names.forEach((item) => {
+            const chip = document.createElement("span");
+            chip.className = "nick-chip";
+            chip.textContent = item.nick;
+            cloud.appendChild(chip);
+          });
+        }
+        empty.hidden = names.length > 0;
+        empty.textContent = demoOn ? "" : "아직 입장한 학생이 없습니다.";
+      }
+
+      function renderStatus() {
+        const el = document.getElementById("status-line");
+        if (!el || mode !== "host") return;
+        if (net.firebaseError && !usingFirebase) {
+          el.dataset.state = "bad";
+          el.textContent = "실시간 연결에 실패했습니다. " + net.firebaseError + ". 설명서의 Firebase 단계를 확인하거나 데모 데이터를 켜세요.";
+          return;
+        }
+        if (usingFirebase) {
+          el.dataset.state = net.firebaseOnline ? "ok" : "warn";
+          el.textContent = net.firebaseOnline
+            ? "학생 폰과 실시간으로 연결되어 있습니다."
+            : "실시간 서버에 연결하는 중입니다.";
+          return;
+        }
+        el.dataset.state = "warn";
+        el.textContent = isLocalOrigin()
+          ? "연습 연결: 이 브라우저의 창끼리는 표가 맞춰집니다. 학생 폰과 맞추려면 설정에 Firebase를 넣으세요."
+          : "학생 폰과 연결되지 않았습니다. index.html 맨 위에 Firebase를 넣어야 표가 모입니다. 화면만 필요하면 데모 데이터를 켜세요.";
+      }
+
+      function renderHost() {
+        if (mode !== "host") return;
+        const q = currentQuestion();
+        const index = safeIndex();
+        const done = runtime.state.done === true;
+        const open = isAccepting();
+        const url = joinText();
+        const urlEl = document.getElementById("join-url");
+        const emptyEl = document.getElementById("join-empty");
+        urlEl.hidden = !url;
+        emptyEl.hidden = Boolean(url);
+        if (url) urlEl.textContent = url;
+        document.getElementById("join-hint").textContent = url
+          ? "https:// 는 치지 않아도 됩니다. 검색창이 아니라 주소창에 입력하세요."
+          : "index.html 설정의 joinUrl 에 주소를 적어도 이 자리에 표시됩니다.";
+        document.getElementById("config-error").hidden = !configError;
+        document.getElementById("config-error").textContent = configError;
+
+        const lobby = !done && index < 0;
+        document.getElementById("nick-block").hidden = !lobby;
+        if (lobby) renderNickCloud();
+
+        const kicker = document.getElementById("q-kicker");
+        const qText = document.getElementById("q-text");
+        const lobbyNote = document.getElementById("lobby-note");
+        if (done) {
+          kicker.textContent = CONFIG.title;
+          qText.textContent = "수업이 끝났습니다";
+          lobbyNote.hidden = false;
+          lobbyNote.textContent = "참여해 주셔서 감사합니다.";
+        } else if (!q) {
+          kicker.textContent = CONFIG.title;
+          qText.textContent = "학생들이 입장하면 첫 질문을 여세요";
+          lobbyNote.hidden = false;
+          lobbyNote.textContent = "학생 화면에는 닉네임을 적은 뒤 '곧 시작합니다'가 나옵니다.";
+        } else {
+          kicker.textContent = "질문 " + (index + 1) + " / " + questions.length + " · " + (q.multiple ? "여러 개 선택" : "하나 선택");
+          qText.textContent = q.text;
+          lobbyNote.hidden = true;
+        }
+
+        document.getElementById("demo-banner").hidden = !demoOn;
+        document.getElementById("closed-note").hidden = !q || open || done;
+
+        const bars = document.getElementById("bars");
+        const voteCount = document.getElementById("vote-count");
+        const multiNote = document.getElementById("multi-note");
+        const emptyNote = document.getElementById("empty-note");
+        document.getElementById("chart").hidden = !q;
+        if (!q) {
+          delete bars.dataset.sig;
+        } else {
+          const result = countsFor(q);
+          voteCount.hidden = false;
+          voteCount.textContent = "이 질문 응답 " + result.voters + "명";
+          multiNote.hidden = !q.multiple;
+          emptyNote.hidden = result.voters !== 0;
+          paintBars(bars, q, result.counts, result.voters);
+        }
+
+        const prev = document.getElementById("btn-prev");
+        const main = document.getElementById("btn-main");
+        prev.disabled = !done && index < 0;
+        prev.textContent = done ? "마지막 결과" : index <= 0 ? "대기 화면" : "이전 질문";
+        main.disabled = done;
+        if (done) {
+          main.textContent = "종료됨";
+          main.dataset.action = "done";
+        } else if (index < 0) {
+          main.textContent = "첫 질문 시작";
+          main.dataset.action = "start";
+        } else if (open) {
+          main.textContent = "투표 마감";
+          main.dataset.action = "close";
+        } else if (index >= questions.length - 1) {
+          main.textContent = "수업 종료";
+          main.dataset.action = "end";
+        } else {
+          main.textContent = "다음 질문";
+          main.dataset.action = "next";
+        }
+        const demoBtn = document.getElementById("btn-demo");
+        demoBtn.textContent = demoOn ? "데모 끄기" : "데모 데이터";
+        demoBtn.setAttribute("aria-pressed", demoOn ? "true" : "false");
+        document.getElementById("btn-reset").textContent = (!done && index >= 0) ? "표 지우기" : "모두 지우기";
+        renderPeople();
+        renderStatus();
+        fitJoinUrl();
+      }
+
+      function renderParticipant() {
+        if (mode !== "participant" || !joined) return;
+        document.getElementById("p-title").textContent = CONFIG.title;
+        document.getElementById("p-nick").textContent = nickname + " 님";
+        const q = currentQuestion();
+        const qid = (runtime.state.done ? "done:" : "q:") + (q ? q.id : "lobby");
+        const viewKey = qid + (changing ? ":edit" : "");
+        if (shownQ !== viewKey) {
+          shownQ = viewKey;
+          inflight = false;
+          document.getElementById("p-error").textContent = "";
+          if (q && (changing || !hasVoted(q))) buildOptions(q);
+          window.scrollTo(0, 0);
+        }
+        if (!isAccepting()) changing = false;
+        const done = runtime.state.done === true;
+        const open = isAccepting();
+        const voted = hasVoted(q);
+        const showVote = Boolean(q) && open && (!voted || changing);
+        const showResults = Boolean(q) && !done && (voted || !open) && !changing;
+        document.getElementById("p-lobby").hidden = done || Boolean(q);
+        document.getElementById("p-end").hidden = !done;
+        document.getElementById("p-vote").hidden = !showVote;
+        document.getElementById("p-results").hidden = !showResults;
+        if (showVote && q) {
+          document.getElementById("p-kicker").textContent = "질문 " + (safeIndex() + 1) + " / " + questions.length;
+          document.getElementById("p-text").textContent = q.text;
+          document.getElementById("p-hint").textContent = q.multiple
+            ? "해당하는 것을 모두 고른 뒤 제출해 주세요."
+            : "하나를 누르면 바로 제출됩니다.";
+          document.getElementById("p-submit").hidden = !q.multiple;
+        }
+        if (showResults && q) {
+          const result = tally(q);
+          document.getElementById("p-closed").hidden = open;
+          document.getElementById("p-result-kicker").textContent = "질문 " + (safeIndex() + 1) + " / " + questions.length;
+          document.getElementById("p-result-text").textContent = q.text;
+          const mine = myLabels(q);
+          const mineEl = document.getElementById("p-mine");
+          mineEl.hidden = !mine;
+          mineEl.textContent = mine ? "내 선택: " + mine : "";
+          paintBars(document.getElementById("p-bars"), q, result.counts, result.voters);
+          document.getElementById("p-vote-count").textContent = "응답 " + result.voters + "명";
+          document.getElementById("p-change").hidden = !open;
+        }
+      }
+
+      function render() {
+        renderHost();
+        renderParticipant();
+      }
+
+      function fitJoinUrl() {
+        const el = document.getElementById("join-url");
+        if (!el || el.hidden || mode !== "host") return;
+        const parent = el.parentElement;
+        const max = Math.min(window.innerHeight < 820 ? 64 : 96, Math.max(36, parent.clientWidth / 8));
+        let size = Math.floor(max);
+        el.style.fontSize = size + "px";
+        while (size > 28 && el.scrollWidth > parent.clientWidth - 4) {
+          size -= 1;
+          el.style.fontSize = size + "px";
+        }
+      }
+
+      function showShell() {
+        const nickGate = mode === "participant" && !joined;
+        document.getElementById("screen-pin").hidden = mode !== "pin";
+        document.getElementById("screen-nick").hidden = !nickGate;
+        document.getElementById("screen-host").hidden = mode !== "host";
+        document.getElementById("screen-join").hidden = mode !== "participant" || !joined;
+        document.title = mode === "host" ? "진행자 · 실시간 투표" : "실시간 투표";
+      }
+
+      function decideMode() {
+        const params = new URLSearchParams(location.search);
+        const wantHost = params.has("host") || params.has("pin");
+        if (!wantHost) {
+          mode = "participant";
+          return;
+        }
+        let saved = "";
+        try { saved = sessionStorage.getItem("poll-host-pin") || ""; } catch (err) { saved = ""; }
+        const fromUrl = params.get("pin");
+        if ((fromUrl && fromUrl === PIN) || saved === PIN) {
+          try { sessionStorage.setItem("poll-host-pin", PIN); } catch (err) { /* ignore */ }
+          mode = "host";
+          return;
+        }
+        mode = "pin";
+      }
+
+      async function acceptNick() {
+        const value = cleanNick(document.getElementById("nick-input").value);
+        if (!value) {
+          document.getElementById("nick-error").textContent = "닉네임을 입력해 주세요.";
+          return;
+        }
+        nickname = value;
+        joined = true;
+        try { localStorage.setItem(NICK_KEY, nickname); } catch (err) { /* ignore */ }
+        document.getElementById("nick-error").textContent = "";
+        shownQ = null;
+        showShell();
+        await connect();
+        startPresence();
+        render();
+      }
+
+      async function enterHost() {
+        mode = "host";
+        try { sessionStorage.setItem("poll-host-pin", PIN); } catch (err) { /* ignore */ }
+        try { demoOn = sessionStorage.getItem("poll-demo") === "1"; } catch (err) { demoOn = false; }
+        showShell();
+        await connect();
+        render();
+        fitJoinUrl();
+      }
+
+      document.getElementById("pin-submit").addEventListener("click", () => {
+        const value = document.getElementById("pin-input").value;
+        if (value !== PIN) {
+          document.getElementById("pin-error").textContent = "비밀번호가 맞지 않습니다.";
+          return;
+        }
+        document.getElementById("pin-error").textContent = "";
+        enterHost();
+      });
+      document.getElementById("pin-input").addEventListener("keydown", (event) => {
+        if (event.key === "Enter") document.getElementById("pin-submit").click();
+      });
+      document.getElementById("nick-submit").addEventListener("click", acceptNick);
+      document.getElementById("nick-input").addEventListener("keydown", (event) => {
+        if (event.key === "Enter") acceptNick();
+      });
+      document.getElementById("p-nick-edit").addEventListener("click", () => {
+        joined = false;
+        shownQ = null;
+        showShell();
+        document.getElementById("nick-input").value = nickname;
+        document.getElementById("nick-input").focus();
+      });
+
+      document.getElementById("btn-main").addEventListener("click", primaryAction);
+      document.getElementById("btn-prev").addEventListener("click", goPrev);
+      document.getElementById("btn-reset").addEventListener("click", clearVotes);
+      document.getElementById("btn-demo").addEventListener("click", toggleDemo);
+
+      document.getElementById("p-options").addEventListener("click", (event) => {
+        const button = event.target.closest(".option");
+        if (!button) return;
+        const q = currentQuestion();
+        if (!q || !isAccepting()) return;
+        const index = Number(button.dataset.index);
+        if (q.multiple) {
+          if (selected.has(index)) selected.delete(index);
+          else selected.add(index);
+          paintSelection();
+          document.getElementById("p-error").textContent = "";
+          return;
+        }
+        changing = true;
+        castVote(q, [index]);
+      });
+
+      document.getElementById("p-submit").addEventListener("click", () => {
+        const q = currentQuestion();
+        if (!q || !q.multiple) return;
+        if (!selected.size) {
+          document.getElementById("p-error").textContent = "하나 이상 골라 주세요.";
+          return;
+        }
+        if (hasVoted(q)) changing = true;
+        castVote(q, [...selected]);
+      });
+
+      document.getElementById("p-change").addEventListener("click", () => {
+        const q = currentQuestion();
+        if (!q || !isAccepting() || !hasVoted(q)) return;
+        changing = true;
+        shownQ = null;
+        render();
+      });
+
+      window.addEventListener("keydown", (event) => {
+        if (mode !== "host") return;
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        const tag = (event.target && event.target.tagName) || "";
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+        if (event.key === "ArrowRight") { event.preventDefault(); primaryAction(); }
+        else if (event.key === "ArrowLeft") { event.preventDefault(); goPrev(); }
+        else if (event.key === "d" || event.key === "D") toggleDemo();
+      });
+
+      window.addEventListener("resize", fitJoinUrl);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitJoinUrl());
+
+      decideMode();
+      showShell();
+      (async () => {
+        if (mode === "pin") return;
+        if (mode === "participant" && !joined) {
+          try {
+            const saved = cleanNick(localStorage.getItem(NICK_KEY) || "");
+            if (saved) document.getElementById("nick-input").value = saved;
+          } catch (err) { /* ignore */ }
+          return;
+        }
+        if (mode === "host") {
+          try { demoOn = sessionStorage.getItem("poll-demo") === "1"; } catch (err) { demoOn = false; }
+        }
+        await connect();
+        if (mode === "participant") startPresence();
+        render();
+        fitJoinUrl();
+      })();
+    })();
+  </script>
+<script>
+/* 로고: 페이지를 열 때마다 랜덤 이모지 */
+(function(){
+  var E=["🌱","🍀","🌿","🌳","🐸","🦖","🐢","🥝","🍏","🥑","💚","✨","🚀","💡","🎯","🎈","🌈","⭐","🧩","🎉"];
+  var e=E[Math.floor(Math.random()*E.length)];
+  document.querySelectorAll(".mark").forEach(function(m){m.textContent=e;});
+  var l=document.querySelector('link[rel="icon"]');
+  if(l) l.href="data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text x='32' y='50' text-anchor='middle' font-size='48'>"+e+"</text></svg>");
+})();
+</script>
+</body>
+</html>
